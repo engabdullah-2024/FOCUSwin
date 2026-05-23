@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @map("_id")
+  email        String    @unique
+  password     String
+  fname        String
+  lname        String
+  phone        String?
+  address      String?
+  occupation   String    @default("Student")
+  university   String?
+  universityId String?   @map("university_id")
+  wakeTime     String    @default("06:00") @map("wake_time")
+  sleepTime    String    @default("22:00") @map("sleep_time")
+  workDays     String?   @map("work_days")
+  thuClasses   String?   @map("thu_classes")
+  friClasses   String?   @map("fri_classes")
+  mainGoal     String?   @map("main_goal")
+  dailyGoal    String?   @map("daily_goal")
+  weeklyTarget Int       @default(85) @map("weekly_target")
+  color        String    @default("#6c63ff")
+  avatarUrl    String?   @map("avatar_url")
+  onlineAt     DateTime? @map("online_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @map("updated_at")
+
+  tasks              Task[]
+  pomodoroSessions   PomodoroSession[]
+  notifications      Notification[]
+  productivityLogs   ProductivityLog[]
+  friendshipsRequested   Friendship[] @relation("FriendshipRequester")
+  friendshipsAddressed   Friendship[] @relation("FriendshipAddressee")
+  sharedGoalsCreated SharedGoal[]   @relation("SharedGoalCreator")
+  sharedGoalMembers  SharedGoalMember[]
+}
+
+model Task {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
+  name        String
+  startTime   String?  @map("start_time")
+  endTime     String?  @map("end_time")
+  priority    String   @default("medium")
+  category    String   @default("Personal")
+  status      String   @default("pending")
+  repeatType  String   @default("none") @map("repeat_type")
+  taskDate    String   @default("") @db.ObjectId
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @map("updated_at")
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pomodoroSessions  PomodoroSession[]
+
+  @@index([userId, taskDate])
+  @@index([status])
+}
+
+model PomodoroSession {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String    @db.ObjectId
+  taskId     String?   @db.ObjectId
+  duration   Int       @default(25)
+  completed  Boolean   @default(false)
+  startedAt  DateTime  @default(now()) @map("started_at")
+  endedAt    DateTime? @map("ended_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+model Friendship {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  requester  String   @db.ObjectId
+  addressee  String   @db.ObjectId
+  status     String   @default("pending")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  requesterUser User @relation("FriendshipRequester", fields: [requester], references: [id], onDelete: Cascade)
+  addresseeUser User @relation("FriendshipAddressee", fields: [addressee], references: [id], onDelete: Cascade)
+
+  @@unique([requester, addressee])
+  @@index([requester, addressee])
+}
+
+model Notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  type      String   @default("info")
+  title     String
+  body      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model ProductivityLog {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
+  logDate     String   @db.ObjectId
+  totalTasks  Int      @default(0) @map("total_tasks")
+  doneTasks   Int      @default(0) @map("done_tasks")
+  missedTasks Int      @default(0) @map("missed_tasks")
+  pct         Int      @default(0)
+  streak      Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, logDate])
+  @@index([userId, logDate])
+}
+
+model SharedGoal {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId   String    @db.ObjectId
+  title       String
+  description String?
+  targetDate  String?   @db.ObjectId
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  creator     User              @relation("SharedGoalCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  members    SharedGoalMember[]
+
+  @@index([creatorId])
+}
+
+model SharedGoalMember {
+  goalId   String @db.ObjectId
+  userId   String @db.ObjectId
+  progress Int    @default(0)
+
+  goal  SharedGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([goalId, userId])
+}
